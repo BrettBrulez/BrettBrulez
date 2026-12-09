@@ -1,0 +1,20 @@
+# Geïnstalleerde Node-pakketten
+node_modules/
+
+# Lokale instellingen en geheime sleutels
+.env
+.env.*
+!.env.example
+
+# Gegenereerde bestanden van Angular
+.angular/
+dist/
+out-tsc/
+
+# Testresultaten en logbestanden
+coverage/
+*.log
+
+# Bestanden van het besturingssysteem
+.DS_Store
+Thumbs.db
