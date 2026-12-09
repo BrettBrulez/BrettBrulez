@@ -1,129 +1,113 @@
-const path = require("path");
-
-// Laad de instellingen voordat de andere bestanden ze gebruiken.
 require("dotenv").config({
-  path: path.join(__dirname, ".env"),
+  path: require("path").join(__dirname, ".env")
 });
 
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+
 const pool = require("./db");
-
-const {
-  authRouter,
-  requireAuth,
-  allowRoles,
-  csrfProtection,
-} = require("./auth");
-
+const { authRouter, csrfProtection } = require("./auth");
 const usersRouter = require("./users");
+const { badgesRouter } = require("./badges");
+const scannerRouter = require("./scanner");
+const catalogRouter = require("./catalog");
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
 
-// Alleen onze frontend mag browserrequests met cookies uitvoeren.
+app.disable("x-powered-by");
+
+// Alleen onze Angular-frontend krijgt toegang via de browser.
 app.use(
   cors({
     origin: process.env.FRONTEND_ORIGIN || "http://localhost:4200",
-    credentials: true,
+    credentials: true
   })
 );
 
 app.use(cookieParser());
-
-// Bescherm alle wijzigende routes, inclusief login en logout.
 app.use(csrfProtection);
-
 app.use(express.json({ limit: "100kb" }));
 
-// Voorkom dat oude logininformatie uit een cache wordt getoond.
+// Persoonlijke gegevens worden niet gecachet.
 app.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
 
 app.get("/", (req, res) => {
-  res.status(200).json({
-    message: "Badgemanagement API werkt",
-  });
+  res.json({ message: "Badgemanagement API" });
 });
 
 app.get("/api/health", async (req, res) => {
   try {
     await pool.execute("SELECT 1");
 
-    res.status(200).json({
+    res.json({
       status: "ok",
-      database: "verbonden",
+      database: "verbonden"
     });
   } catch (error) {
-    console.error("Databasecontrole mislukt:", error.code);
-
     res.status(503).json({
       status: "error",
-      message: "Database niet beschikbaar",
+      database: "niet bereikbaar"
     });
   }
 });
 
-// Verbind de aparte routebestanden met hun URL.
+// Routes voor authenticatie en beheer.
 app.use("/api/auth", authRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/badges", badgesRouter);
 
-// Superadmin en NOC mogen de volledige bedrijvenlijst raadplegen.
-app.get(
-  "/api/companies",
-  requireAuth,
-  allowRoles("superadmin", "noc_admin"),
-  async (req, res) => {
-    const [companies] = await pool.execute(
-      "SELECT id, name FROM companies ORDER BY name"
-    );
+// Scanners gebruiken hun eigen API-sleutel.
+app.use("/api/access", scannerRouter);
 
-    res.status(200).json(companies);
-  }
-);
+// Bedrijven, datacenters, zalen en bedrijfszalen.
+app.use("/api", catalogRouter);
 
 app.use((req, res) => {
   res.status(404).json({
-    message: "Endpoint niet gevonden",
+    message: "Endpoint niet gevonden."
   });
 });
 
+// Centrale foutafhandeling.
 app.use((error, req, res, next) => {
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({
-      message: "Ongeldige JSON in de request body",
+      message: "Ongeldige JSON in de body."
     });
   }
 
   if (error.type === "entity.too.large") {
     return res.status(413).json({
-      message: "De request body is te groot",
+      message: "De body is te groot."
     });
   }
 
-  console.error("Onverwachte fout:", error.message);
+  console.error(error);
 
   res.status(500).json({
-    message: "Er is een interne serverfout opgetreden",
+    message: "Er ging iets mis op de server."
   });
 });
 
-async function startServer() {
-  if (
-    !process.env.JWT_SECRET ||
-    process.env.JWT_SECRET.length < 64
-  ) {
-    console.error(
-      "JWT_SECRET ontbreekt of is te kort. Gebruik de sleutel uit Warp."
-    );
-    process.exit(1);
+async function start() {
+  for (const name of ["JWT_SECRET", "SCANNER_API_KEY"]) {
+    if (!process.env[name] || process.env[name].length < 64) {
+      console.error(
+        `${name} moet minstens 64 tekens bevatten in .env.`
+      );
+
+      process.exit(1);
+    }
   }
 
   try {
     await pool.execute("SELECT 1");
+
     console.log("MySQL-verbinding geslaagd.");
 
     const server = app.listen(port, () => {
@@ -131,14 +115,17 @@ async function startServer() {
     });
 
     server.on("error", (error) => {
-      console.error("Server starten mislukt:", error.code);
+      console.error("API kon niet starten:", error.code);
       process.exit(1);
     });
   } catch (error) {
-    console.error("Databaseverbinding mislukt:", error.code);
-    console.error("Controleer je MySQL-verbinding en api/.env.");
+    console.error(
+      "MySQL-verbinding mislukt:",
+      error.code || error.message
+    );
+
     process.exit(1);
   }
 }
 
-startServer();
+start();
