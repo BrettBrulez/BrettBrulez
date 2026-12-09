@@ -127,8 +127,9 @@ import { NewUser, UserStore } from './user-store';
                   type="password"
                   [formField]="userForm.password"
                   autocomplete="new-password"
+                  aria-describedby="user-password-help user-password-error"
                 >
-                <small>
+                <small id="user-password-help">
                   {{
                     editingId() === null
                       ? 'Minimaal 8 tekens.'
@@ -203,9 +204,12 @@ import { NewUser, UserStore } from './user-store';
               <p class="error">Vul een geldig e-mailadres in.</p>
             }
 
-            @if (userForm.password().touched() && userForm.password().invalid()) {
-              <p class="error">Wachtwoord: maximaal 72 tekens.</p>
-            }
+            <!-- De melding blijft bij het formulier en wordt na verlaten van het veld getoond. -->
+            <div id="user-password-error" aria-live="polite">
+              @if (userForm.password().touched() && passwordError()) {
+                <p class="error">{{ passwordError() }}</p>
+              }
+            </div>
 
             @if (userForm.phone().touched() && userForm.phone().invalid()) {
               <p class="error">Telefoonnummer: maximaal 30 tekens.</p>
@@ -217,7 +221,7 @@ import { NewUser, UserStore } from './user-store';
                 [disabled]="
                   userForm().invalid() ||
                   users.busy() ||
-                  (editingId() === null && !model().password) ||
+                  !!passwordError() ||
                   (needsCompany() && (users.loading() || !model().company_id))
                 "
               >
@@ -375,6 +379,21 @@ export class UserCreate implements OnInit {
   readonly editingId = signal<number | null>(null);
   readonly model = signal<NewUser>(this.emptyModel());
 
+  // Bij wijzigen betekent een leeg veld: behoud het bestaande wachtwoord.
+  // De API controleert dit opnieuw; frontendvalidatie is alleen gebruiksgemak.
+  readonly passwordError = computed(() => {
+    const password = this.model().password;
+    if (!password) {
+      return this.editingId() === null ? 'Vul een wachtwoord in.' : '';
+    }
+    if (password.length < 8) return 'Gebruik minimaal 8 tekens.';
+    // bcrypt begrenst bytes, niet tekens: bijvoorbeeld emoji gebruiken meerdere bytes.
+    if (new TextEncoder().encode(password).length > 72) {
+      return 'Gebruik maximaal 72 bytes: speciale tekens kunnen meer ruimte innemen.';
+    }
+    return '';
+  });
+
   readonly selectionModel = signal({ user_id: '' });
   readonly selectionForm = form(this.selectionModel);
 
@@ -446,7 +465,7 @@ export class UserCreate implements OnInit {
   async save(event: Event): Promise<void> {
     event.preventDefault();
 
-    if (this.userForm().invalid() || this.users.busy()) return;
+    if (this.userForm().invalid() || this.passwordError() || this.users.busy()) return;
 
     const success = await this.users.save(
       this.model(),

@@ -12,7 +12,7 @@
     @if (store.error()) {
       <p class="alert" role="alert">{{ store.error() }}</p>
     }
-    @if (store.message()) {
+    @if (store.message() && tab() !== 'profile') {
       <p class="panel" role="status">{{ store.message() }}</p>
     }
 
@@ -139,6 +139,12 @@
                 [disabled]="profileForm().invalid() || store.busy()">
                 {{ store.busy() ? 'Bezig…' : 'Opslaan' }}
               </button>
+              <!-- Bevestig de wijziging dicht bij de knop; de live-regio blijft aanwezig. -->
+              <div role="status" aria-live="polite" aria-atomic="true">
+                @if (store.message()) {
+                  <p class="panel">{{ store.message() }}</p>
+                }
+              </div>
             </form>
           </section>
         } @else if (store.busy()) {
