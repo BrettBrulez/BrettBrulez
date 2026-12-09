@@ -26,7 +26,7 @@ De MySQL-server moet wel blijven draaien.
 - `api/.env.example`: voorbeeld van de configuratie.
 - `app/`: Angular-applicatie.
 - `README.md`: installatie, accounts en API-documentatie.
-- `antwoorden.md`: antwoorden op de kennisvragen.
+- `antwoord.md`: antwoorden op de kennisvragen.
 
 ## Eerste installatie
 
@@ -397,17 +397,18 @@ Onderstaande omschrijvingen vatten mijn prompts samen:
 
 ### Eigen aanpassingen
 
-VUL DIT NOG ZELF IN VÓÓR HET INDIENEN.
+#### 1. Wachtwoordvalidatie verbeteren
 
-1. Bestand en plaats:
-   Wat ik zelf gewijzigd heb:
-   Waarom:
-   Hoe ik gecontroleerd heb dat het werkt:
+- **Bestand:** `app/src/app/user-create.ts`
+- **Oorspronkelijke AI-code:** De AI had een eenvoudige wachtwoordvalidatie voorzien die voornamelijk rekening hield met het aantal tekens.
+- **Mijn aanpassing:** Ik heb de validatie uitgebreid zodat het wachtwoord minimaal 8 tekens en maximaal 72 bytes mag bevatten. Daarnaast heb ik de foutmeldingen duidelijker gemaakt.
+- **Waarom:** Ik wilde dat de validatie van de frontend overeenkwam met die van de backend. Speciale tekens kunnen namelijk uit meerdere bytes bestaan.
+- **Test:** Een gebruiker aanmaken met een te kort of te lang wachtwoord en controleren of de juiste foutmelding verschijnt.
 
-2. Bestand en plaats:
-   Wat ik zelf gewijzigd heb:
-   Waarom:
-   Hoe ik gecontroleerd heb dat het werkt:
+#### 2. Plaatsing van de bevestigingsmelding verbeteren
 
-Dit onderdeel beschrijft echte eigen aanpassingen.
-Een AI-voorstel ongewijzigd overnemen wordt niet als eigen verbetering voorgesteld.
+- **Bestand:** `app/src/app/app.component.html`
+- **Oorspronkelijke AI-code:** De AI plaatste de bevestigingsmelding na het wijzigen van persoonlijke gegevens bovenaan de pagina.
+- **Mijn aanpassing:** Ik heb deze melding verplaatst naar de knop Opslaan en `aria-live` toegevoegd.
+- **Waarom:** Ik vond het niet praktisch dat de gebruiker naar boven moest scrollen om te zien of zijn gegevens opgeslagen waren. Door `aria-live` toe te voegen, is de melding ook toegankelijker voor mensen die een schermlezer gebruiken.
+- **Test:** Inloggen als badgeowner, persoonlijke gegevens aanpassen en controleren waar de bevestigingsmelding verschijnt.
