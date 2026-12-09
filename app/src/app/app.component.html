@@ -1,0 +1,229 @@
+<header class="site-header">
+  <a class="brand" href="/">DataGate</a>
+  <span>Toegangsbeheer datacenters</span>
+</header>
+
+<main>
+  @if (store.restoring()) {
+    <section class="panel loading" aria-live="polite">
+      <p>Sessie controleren…</p>
+    </section>
+  } @else {
+    @if (store.error()) {
+      <p class="alert" role="alert">{{ store.error() }}</p>
+    }
+    @if (store.message() && tab() !== 'profile') {
+      <p class="panel" role="status">{{ store.message() }}</p>
+    }
+
+    @if (store.user(); as account) {
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">{{ roleLabel(account.role) }}</p>
+          <h1>Welkom, {{ account.first_name }}</h1>
+          <p class="muted">{{ account.email }}</p>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="secondary"
+            (click)="store.refresh()" [disabled]="store.busy()">
+            Vernieuwen
+          </button>
+          <button type="button"
+            (click)="store.logout()" [disabled]="store.busy()">
+            Uitloggen
+          </button>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="Overzicht">
+        <article class="panel">
+          <p>Zichtbare gebruikers</p>
+          <strong>{{ store.users().length }}</strong>
+        </article>
+        <article class="panel">
+          <p>Zichtbare badges</p>
+          <strong>{{ store.badges().length }}</strong>
+        </article>
+        <article class="panel">
+          <p>Geldige badges</p>
+          <strong>{{ store.validBadges() }}</strong>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="toolbar">
+          <nav aria-label="Overzichten">
+            <button type="button" class="tab"
+              [class.selected]="tab() === 'badges'"
+              [attr.aria-pressed]="tab() === 'badges'"
+              (click)="showTab('badges')" [disabled]="store.busy()">
+              Badges
+            </button>
+
+            <button type="button" class="tab"
+              [class.selected]="tab() === 'users'"
+              [attr.aria-pressed]="tab() === 'users'"
+              (click)="showTab('users')" [disabled]="store.busy()">
+              Gebruikers
+            </button>
+
+            @if (account.role === 'superadmin') {
+              <button type="button" class="tab"
+                [class.selected]="tab() === 'catalog'"
+                [attr.aria-pressed]="tab() === 'catalog'"
+                (click)="showTab('catalog')" [disabled]="store.busy()">
+                Bedrijven en locaties
+              </button>
+            }
+
+            @if (account.role === 'badgeowner') {
+              <button type="button" class="tab"
+                [class.selected]="tab() === 'profile'"
+                [attr.aria-pressed]="tab() === 'profile'"
+                (click)="openProfile()" [disabled]="store.busy()">
+                Mijn gegevens
+              </button>
+            }
+          </nav>
+
+          @if (tab() === 'users') {
+            <label class="search">
+              Zoeken
+              <input type="search" placeholder="Naam, bedrijf, e-mail…"
+                [ngModel]="search()" (ngModelChange)="search.set($event)">
+            </label>
+          }
+        </div>
+
+        @if (tab() === 'profile' && account.role === 'badgeowner') {
+          <section class="login-panel">
+            <h2>Mijn gegevens</h2>
+
+            <form (submit)="saveProfile($event)" novalidate>
+              <label for="first-name">Voornaam</label>
+              <input id="first-name" autocomplete="given-name"
+                [formField]="profileForm.first_name">
+              @if (profileForm.first_name().touched()) {
+                @for (error of profileForm.first_name().errors(); track error.kind) {
+                  <small class="alert">{{ error.message || 'Ongeldige voornaam.' }}</small>
+                }
+              }
+
+              <label for="last-name">Achternaam</label>
+              <input id="last-name" autocomplete="family-name"
+                [formField]="profileForm.last_name">
+              @if (profileForm.last_name().touched()) {
+                @for (error of profileForm.last_name().errors(); track error.kind) {
+                  <small class="alert">{{ error.message || 'Ongeldige achternaam.' }}</small>
+                }
+              }
+
+              <label for="profile-email">E-mailadres</label>
+              <input id="profile-email" type="email" autocomplete="email"
+                [formField]="profileForm.email">
+              @if (profileForm.email().touched()) {
+                @for (error of profileForm.email().errors(); track error.kind) {
+                  <small class="alert">{{ error.message || 'Ongeldig e-mailadres.' }}</small>
+                }
+              }
+
+              <label for="phone">Telefoon</label>
+              <input id="phone" type="tel" autocomplete="tel"
+                [formField]="profileForm.phone">
+              @if (profileForm.phone().touched() && profileForm.phone().invalid()) {
+                <small class="alert">Maximaal 30 tekens.</small>
+              }
+
+              <button type="submit"
+                [disabled]="profileForm().invalid() || store.busy()">
+                {{ store.busy() ? 'Bezig…' : 'Opslaan' }}
+              </button>
+              <!-- Bevestig de wijziging dicht bij de knop; de live-regio blijft aanwezig. -->
+              <div role="status" aria-live="polite" aria-atomic="true">
+                @if (store.message()) {
+                  <p class="panel">{{ store.message() }}</p>
+                }
+              </div>
+            </form>
+          </section>
+        } @else if (store.busy()) {
+          <p aria-live="polite">Gegevens laden…</p>
+        } @else if (tab() === 'catalog' && account.role === 'superadmin') {
+          <app-catalog-management />
+        } @else if (tab() === 'badges') {
+          <app-badge-management />
+        } @else {
+          <h2>Gebruikers</h2>
+
+          @if (
+            account.role === 'superadmin' ||
+            account.role === 'noc_admin' ||
+            account.role === 'client'
+          ) {
+            <app-user-create />
+          }
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Naam</th>
+                  <th scope="col">E-mail</th>
+                  <th scope="col">Telefoon</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">Bedrijf</th>
+                  <th scope="col">Account</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (user of filteredUsers(); track user.id) {
+                  <tr>
+                    <td>{{ user.first_name }} {{ user.last_name }}</td>
+                    <td>{{ user.email }}</td>
+                    <td>{{ user.phone || '—' }}</td>
+                    <td>{{ roleLabel(user.role) }}</td>
+                    <td>{{ user.company_name || '—' }}</td>
+                    <td>{{ user.is_active ? 'Actief' : 'Inactief' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="empty">Geen gebruikers gevonden.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="panel login-panel">
+        <p class="eyebrow">DataGate</p>
+        <h1>Inloggen</h1>
+        <p class="muted">
+          Meld je aan om je toegangsgegevens te bekijken of beheren.
+        </p>
+
+        <form (submit)="login($event)" novalidate>
+          <label for="email">E-mailadres</label>
+          <input id="email" type="email" autocomplete="username"
+            [formField]="loginForm.email">
+          @if (loginForm.email().touched()) {
+            @for (error of loginForm.email().errors(); track error.kind) {
+              <small class="alert">{{ error.message || 'Ongeldig e-mailadres.' }}</small>
+            }
+          }
+
+          <label for="password">Wachtwoord</label>
+          <input id="password" type="password" autocomplete="current-password"
+            [formField]="loginForm.password">
+
+          <button type="submit"
+            [disabled]="loginForm().invalid() || store.busy()">
+            {{ store.busy() ? 'Bezig…' : 'Inloggen' }}
+          </button>
+        </form>
+      </section>
+    }
+  }
+</main>
+
+<footer>DataGate · Toegangsbadgemanagement</footer>
